@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AEROVA Weather</title>
+  
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- MapLibre CSS -->
+  <link href="https://unpkg.com/maplibre-gl@4.3.2/dist/maplibre-gl.css" rel="stylesheet" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Tailwind Config for Custom Colors/Fonts -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            glass: {
+              light: 'rgba(255, 255, 255, 0.1)',
+              medium: 'rgba(255, 255, 255, 0.2)',
+              dark: 'rgba(0, 0, 0, 0.2)',
+              border: 'rgba(255, 255, 255, 0.15)',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="styles.css">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Date-fns -->
+  <script src="https://cdn.jsdelivr.net/npm/date-fns@3.6.0/cdn.min.js"></script>
+
+  <!-- MapLibre GL JS -->
+  <script src="https://unpkg.com/maplibre-gl@4.3.2/dist/maplibre-gl.js"></script>
+</head>
+<body class="bg-slate-900 text-white overflow-x-hidden antialiased selection:bg-white/30">
+
+  <!-- Hero Environment (Background, Canvas, Human, Lighting) -->
+  <div id="hero-environment" class="absolute inset-0 overflow-hidden bg-gradient-to-br from-blue-900 to-slate-900 transition-all duration-1000 -z-10">
+    <!-- Background Location Image Layers (Crossfade) -->
+    <div id="location-bg-layer" class="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-1000 opacity-0"></div>
+    <div id="location-bg-layer-next" class="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-1000 opacity-0"></div>
+    
+    <!-- Time of Day & Lighting Gradient Overlays -->
+    <div id="lighting-overlay" class="absolute inset-0 mix-blend-multiply transition-colors duration-1000 opacity-80 bg-slate-900"></div>
+    <div id="atmosphere-overlay" class="absolute inset-0 mix-blend-screen transition-colors duration-1000 opacity-30"></div>
+    
+    <!-- Canvas for Particle Effects (Rain, Snow, Stars, Clouds, Lightning) -->
+    <canvas id="weather-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- Celestial body -->
+    <div id="celestial-body" class="absolute top-20 right-20 text-white/90 transition-all duration-1000 translate-y-[50px] opacity-0"></div>
+    
+    <!-- Human Layer -->
+    <div id="human-container" class="absolute bottom-[10vh] left-[5vw] md:left-[10vw] w-48 h-72 md:w-64 md:h-96 z-10 pointer-events-none transition-opacity duration-500">
+      <!-- Human element inserted via JS -->
+    </div>
+    
+    <!-- Bottom Gradient -->
+    <div class="absolute bottom-0 w-full h-48 bg-gradient-to-t from-slate-900/95 via-slate-900/60 to-transparent z-10 pointer-events-none"></div>
+  </div>
+
+
+
+  <!-- Main Content -->
+  <div class="relative z-10 p-4 md:p-8 flex flex-col items-center min-h-screen max-w-5xl mx-auto w-full pt-10">
+    
+    <!-- Search Section -->
+    <div class="w-full flex justify-center mb-8 relative" id="search-wrapper">
+      <div class="relative flex items-center w-full max-w-md">
+        <i data-lucide="search" class="absolute left-4 text-white/50 w-5 h-5"></i>
+        <input type="text" id="search-input" placeholder="Search location..." class="w-full glass-panel pl-12 pr-12 py-4 text-white placeholder-white/50 outline-none focus:ring-2 focus:ring-white/30 transition-all text-lg font-medium" autocomplete="off">
+        <div id="search-loader" class="absolute right-4 text-white/80 hidden animate-spin">
+          <i data-lucide="loader-2" class="w-5 h-5"></i>
+        </div>
+        <button id="btn-location" class="absolute right-4 p-2 hover:bg-white/10 rounded-full transition-colors hidden text-white/80" title="Use My Location">
+          <i data-lucide="map-pin" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <!-- Search Results -->
+      <div id="search-results" class="absolute top-full mt-2 w-full max-w-md glass-panel-dark overflow-hidden max-h-80 overflow-y-auto hidden z-50"></div>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loading-state" class="flex-1 flex flex-col items-center justify-center min-h-[50vh] hidden">
+      <i data-lucide="loader-2" class="animate-spin text-white w-12 h-12 mb-4"></i>
+      <p class="text-xl font-light tracking-widest uppercase">Fetching conditions</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="error-state" class="flex-1 flex flex-col items-center justify-center min-h-[50vh] hidden">
+      <div class="glass-panel-dark p-8 border border-red-500/50 text-center">
+        <h2 class="text-2xl font-bold text-red-400 mb-2">Oops!</h2>
+        <p id="error-message" class="text-white/80"></p>
+      </div>
+    </div>
+
+    <!-- Weather Dashboard (Hidden Initially) -->
+    <div id="dashboard" class="w-full flex-col animate-fade-in pb-12 hidden">
+      
+      <!-- Current Weather -->
+      <div class="flex flex-col items-center justify-center mt-10 mb-16 text-center z-10 relative">
+        <div id="current-location-name" class="text-3xl font-light tracking-wide text-white drop-shadow-md"></div>
+        <div id="current-time" class="text-white/80 text-sm mb-6 drop-shadow-md"></div>
+        
+        <div class="flex flex-col items-center justify-center gap-2">
+          <div class="flex items-center gap-4">
+            <div id="current-icon-container" class="text-white drop-shadow-lg"></div>
+            <div id="current-temp" class="text-8xl font-light text-white drop-shadow-xl tracking-tighter"></div>
+          </div>
+          <div id="current-desc" class="text-2xl text-white/90 font-medium drop-shadow-md capitalize"></div>
+          <div id="current-feels-like" class="text-white/80 text-lg drop-shadow-md"></div>
+          <div class="flex gap-4 mt-2 text-white/80 text-sm font-medium">
+            <span id="current-high"></span>
+            <span id="current-low"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hourly Forecast -->
+      <div class="glass-panel p-6 w-full mb-6">
+        <h3 class="text-white/70 uppercase text-xs font-semibold tracking-wider mb-4 border-b border-white/10 pb-2">Hourly Forecast</h3>
+        <div id="hourly-container" class="flex overflow-x-auto gap-6 pb-2 hide-scrollbar"></div>
+      </div>
+
+      <div class="flex flex-col gap-6 w-full items-start">
+        
+        <div class="flex flex-col md:flex-row gap-6 w-full items-start">
+          <!-- Left Column: Details, Astronomy -->
+          <div class="w-full md:w-2/3 flex flex-col gap-6">
+            <!-- Details Grid -->
+            <div id="details-grid" class="grid grid-cols-2 md:grid-cols-3 gap-4 w-full"></div>
+            
+            <!-- Astronomy -->
+            <div class="glass-panel p-6 w-full relative overflow-hidden">
+              <h3 class="text-white/70 uppercase text-xs font-semibold tracking-wider mb-6">Astronomy</h3>
+              <div class="flex justify-between items-end mb-2 relative h-32">
+                <svg class="absolute inset-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+                  <path d="M 5,100 Q 50,-20 95,100" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+                  <circle id="sun-path-indicator" cx="5" cy="100" r="4" fill="#FCD34D" class="drop-shadow-lg transition-all duration-1000" />
+                </svg>
+                <div class="flex flex-col items-center gap-2 z-10">
+                  <i data-lucide="sunrise" class="text-yellow-400 w-6 h-6"></i>
+                  <div id="sunrise-time" class="text-white font-medium"></div>
+                  <div class="text-white/50 text-xs">Sunrise</div>
+                </div>
+                <div class="flex flex-col items-center gap-2 z-10">
+                  <i data-lucide="sunset" class="text-orange-400 w-6 h-6"></i>
+                  <div id="sunset-time" class="text-white font-medium"></div>
+                  <div class="text-white/50 text-xs">Sunset</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Daily Forecast -->
+          <div class="w-full md:w-1/3">
+            <div class="glass-panel p-6 w-full">
+              <h3 class="text-white/70 uppercase text-xs font-semibold tracking-wider mb-4 border-b border-white/10 pb-2">7-Day Forecast</h3>
+              <div id="daily-container" class="flex flex-col gap-4"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map (Moved to Bottom) -->
+        <div class="glass-panel w-full overflow-hidden flex flex-col h-96">
+          <div class="px-6 py-4 border-b border-white/10 flex justify-between items-center">
+            <h3 class="text-white/70 uppercase text-xs font-semibold tracking-wider">Radar & Map</h3>
+          </div>
+          <div id="map-container" class="flex-1 relative bg-slate-800"></div>
+        </div>
+
+      </div>
+      
+      <div class="w-full text-center text-white/40 text-sm mt-8">
+        Data provided by Open-Meteo.
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/weatherEffects.js"></script>
+  <script src="js/humanBehavior.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  border-radius: 1.5rem;
+}
+
+.glass-panel-dark {
+  background-color: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  border-radius: 1.5rem;
+}
+
+/* Hide scrollbar for clean horizontal scrolls */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Animations for Weather Particles */
+@keyframes fall {
+  0% { transform: translateY(-10vh); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(110vh); opacity: 0; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; transform: scale(1.02); }
+}
+
+@keyframes cloud-move-1 {
+  0% { transform: translateX(-100px); }
+  100% { transform: translateX(100vw); }
+}
+
+@keyframes cloud-move-2 {
+  0% { transform: translateX(100vw); }
+  100% { transform: translateX(-200px); }
+}
+
+
+/* Realistic Sun & Moon */
+.realistic-sun {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 10%, #fff7a1 40%, #ffd000 80%, transparent 100%);
+  box-shadow: 
+    0 0 60px 30px rgba(255, 223, 0, 0.6),
+    0 0 120px 60px rgba(255, 140, 0, 0.4),
+    0 0 200px 100px rgba(255, 255, 255, 0.2);
+  animation: sunPulse 4s infinite alternate;
+}
+
+@keyframes sunPulse {
+  from { transform: scale(1); filter: brightness(1); }
+  to { transform: scale(1.05); filter: brightness(1.2); }
+}
+
+.realistic-moon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #e2e8f0 40%, #cbd5e1 100%);
+  box-shadow: 
+    inset -10px -10px 20px rgba(0,0,0,0.2),
+    0 0 30px 10px rgba(255, 255, 255, 0.4),
+    0 0 80px 40px rgba(226, 232, 240, 0.2);
+  animation: moonGlow 5s infinite alternate;
+}
+
+@keyframes moonGlow {
+  from { transform: scale(1); filter: brightness(1); }
+  to { transform: scale(1.02); filter: brightness(1.1); }
+}
